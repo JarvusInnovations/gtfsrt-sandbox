@@ -44,6 +44,9 @@ SELECT
     odometer,
     speed,
 
+    -- The same position as a GEOMETRY point (longitude, latitude), ready for spatial joins
+    geometry,
+
     -- Status
     current_stop_sequence,
     stop_id,

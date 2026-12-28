@@ -31,6 +31,8 @@ models:
         description: Vehicle latitude (WGS84)
       - name: longitude
         description: Vehicle longitude (WGS84)
+      - name: geometry
+        description: Vehicle position as a point (longitude, latitude), for spatial queries
       - name: speed
         description: Vehicle speed in meters per second
       - &_uuid
@@ -102,6 +104,65 @@ models:
       - name: effect
         description: Alert effect code
       - *_uuid
+
+  - name: stg_schedule_stops
+    description: >
+      Stops from the GTFS schedule that goes with each vehicle positions feed.
+      One row per stop, for each date and feed downloaded. Reads pre-downloaded
+      parquet data from the local data/ directory.
+
+      Before running: uv run python scripts/download_data.py --defaults
+    columns:
+      - name: partition_date
+        description: Date partition of the vehicle positions this schedule goes with
+      - name: feed_base64
+        description: Base64url-encoded URL of the vehicle positions feed this schedule goes with
+      - name: schedule_base64
+        description: Base64url-encoded URL of the schedule
+      - name: stop_id
+        description: Stop identifier from GTFS static
+        data_tests:
+          - not_null
+      - name: stop_code
+        description: Short code for the stop that riders see
+      - name: stop_name
+        description: Name of the stop
+      - name: geometry
+        description: Stop location as a point (longitude, latitude), for spatial queries
+
+  - name: stg_schedule_stop_times
+    description: >
+      Scheduled stops on every trip, from the GTFS schedule that goes with each
+      vehicle positions feed. Lists every trip in the schedule, not only the trips
+      that run on the date. Reads pre-downloaded parquet data from the local data/
+      directory.
+
+      Before running: uv run python scripts/download_data.py --defaults
+    columns:
+      - name: partition_date
+        description: Date partition of the vehicle positions this schedule goes with
+      - name: feed_base64
+        description: Base64url-encoded URL of the vehicle positions feed this schedule goes with
+      - name: schedule_base64
+        description: Base64url-encoded URL of the schedule
+      - name: trip_id
+        description: Trip identifier from GTFS static
+        data_tests:
+          - not_null
+      - name: stop_id
+        description: Stop identifier from GTFS static
+      - name: stop_sequence
+        description: Order of the stop within the trip
+        data_tests:
+          - not_null
+      - name: arrival_time
+        description: >
+          Scheduled arrival, as time since the start of the service day. Can be more
+          than 24 hours for trips that run past midnight.
+      - name: departure_time
+        description: Scheduled departure, as time since the start of the service day
+      - name: agency_timezone
+        description: Time zone the scheduled times are in
 
   - name: stg_available_feeds
     description: >

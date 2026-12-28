@@ -136,3 +136,27 @@ models:
       - name: has_dups
         description: >
           Indicator for whether there was more than one instance of this event_timestamp + vehicle_id combination.
+
+  - name: fct_tides_stop_visits
+    description: >
+      TIDES stop visits fact table: when each trip arrived at and left each stop,
+      estimated from vehicle positions. Holds only the stops where a vehicle was seen.
+      See `int_tides_stop_visits` for how it is worked out and its limits.
+    columns:
+      - *service_date
+      - *trip_id_performed
+      - *trip_stop_sequence
+      - *scheduled_stop_sequence
+      - *vehicle_id
+      - name: dwell
+        description: '{{ doc("tides_sv_dwell") }}'
+      - *stop_id
+      - name: schedule_arrival_time
+        description: '{{ doc("tides_sv_schedule_arrival_time") }}'
+      - name: schedule_departure_time
+        description: '{{ doc("tides_sv_schedule_departure_time") }}'
+      - name: actual_arrival_time
+        description: '{{ doc("tides_sv_actual_arrival_time") }}'
+      - name: actual_departure_time
+        description: '{{ doc("tides_sv_actual_departure_time") }}'
+      - *schedule_relationship

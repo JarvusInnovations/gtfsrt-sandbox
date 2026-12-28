@@ -13,6 +13,12 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+vars:
+  # How close to a stop a vehicle must pass to count as a visit
+  stop_radius_meters: 30
+  # Ignore the path between two pings that are further apart than this
+  max_leg_seconds: 180
+
 models:
   gtfsrt_sandbox:
     staging:
