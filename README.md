@@ -29,7 +29,7 @@ This sandbox uses publicly available GTFS-RT feeds as source data. In production
 **Prerequisites:**
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) - Python package manager
-- [DuckDB CLI](https://duckdb.org/docs/installation/) - for interactive queries
+- [DuckDB CLI](https://duckdb.org/docs/installation/) version 1.5 or later - for interactive queries
 
 ```bash
 # Clone the repo
@@ -50,6 +50,10 @@ duckdb sandbox.duckdb -ui
 ```
 
 > **Note:** If you get a "Failed to download extension" error with `-ui`, see [DuckDB UI Extension Error](docs/troubleshooting.md#duckdb-ui-extension-error).
+
+## Lessons
+
+- [When Did Each Bus Serve Each Stop?](docs/lessons/stop_visits.md) - use GeoParquet and a spatial join to turn raw vehicle positions into TIDES stop visits
 
 ## About the Common Framework
 
@@ -81,12 +85,17 @@ gtfsrt-sandbox/
 ├── data/                        # Downloaded parquet data (gitignored)
 │   ├── vehicle_positions/
 │   ├── trip_updates/
-│   └── service_alerts/
+│   ├── service_alerts/
+│   └── schedules/               # Stops and stop times to go with vehicle_positions
+├── docs/
+│   └── lessons/                 # Guided lessons
 ├── models/
 │   ├── staging/                 # Views reading from data/
 │   │   ├── stg_vehicle_positions.sql
 │   │   ├── stg_trip_updates.sql
-│   │   └── stg_service_alerts.sql
+│   │   ├── stg_service_alerts.sql
+│   │   ├── stg_schedule_stops.sql
+│   │   └── stg_schedule_stop_times.sql
 │   ├── intermediate/            # Transformations
 │   └── marts/                   # Analytics views
 └── scripts/

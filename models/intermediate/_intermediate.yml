@@ -87,3 +87,65 @@ models:
       
       - name: schedule_relationship
         description: '{{ doc("tides_schedule_relationship") }}'
+
+  - name: int_tides_stop_visits
+    description: >
+      Works out when each vehicle served each stop on its trip, by joining the path
+      between vehicle positions to the stops in the GTFS schedule. One row per
+      scheduled stop that a vehicle was seen to pass.
+
+      Guided tour: https://github.com/JarvusInnovations/gtfsrt-sandbox/blob/main/docs/lessons/stop_visits.md
+
+
+      **Current Limitations:**
+
+      - Times between positions are estimates that assume a steady speed
+
+      - The path between positions is a straight line, so it can miss stops near corners
+
+      - Feeds that do not give a trip `start_date` produce no rows
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - feed_base64
+              - service_date
+              - trip_id
+              - stop_sequence
+    columns:
+      - name: feed_base64
+        description: Base64url-encoded URL of the vehicle positions feed
+      - name: service_date
+        description: '{{ doc("tides_service_date") }}'
+        data_tests:
+          - not_null
+      - name: trip_id
+        description: Trip identifier from GTFS static
+      - name: vehicle_id
+        description: '{{ doc("tides_vehicle_id") }}'
+      - name: stop_id
+        description: '{{ doc("tides_stop_id") }}'
+      - name: stop_sequence
+        description: Order of the stop within the scheduled trip
+      - name: visit_number
+        description: Which of the vehicle's visits to this stop on this trip was kept (usually 1)
+      - name: schedule_arrival_time
+        description: '{{ doc("tides_sv_schedule_arrival_time") }}'
+      - name: schedule_departure_time
+        description: '{{ doc("tides_sv_schedule_departure_time") }}'
+      - name: actual_arrival_time
+        description: '{{ doc("tides_sv_actual_arrival_time") }}'
+        data_tests:
+          - not_null
+      - name: actual_departure_time
+        description: '{{ doc("tides_sv_actual_departure_time") }}'
+        data_tests:
+          - not_null
+      - name: distance_meters
+        description: How close the vehicle's path came to the stop, in meters
+        data_tests:
+          - not_null
+      - name: has_ping_at_stop
+        description: >
+          True if the vehicle reported a position within the stop radius. False if we
+          only know that its path went by.

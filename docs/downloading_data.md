@@ -10,7 +10,7 @@ Download sample data with one command:
 uv run python scripts/download_data.py --defaults
 ```
 
-This downloads AC Transit data (vehicle positions, trip updates, and service alerts) for a known good date.
+This downloads AC Transit data (vehicle positions, trip updates, service alerts, and the matching schedule) for a known good date.
 
 ## How It Works
 
@@ -26,13 +26,26 @@ data/
 │   └── date=2026-01-24/
 │       └── base64url=aHR0cHM6Ly.../
 │           └── data.parquet
-└── service_alerts/
+├── service_alerts/
+│   └── date=2026-01-24/
+│       └── base64url=aHR0cHM6Ly.../
+│           └── data.parquet
+└── schedules/
     └── date=2026-01-24/
         └── base64url=aHR0cHM6Ly.../
-            └── data.parquet
+            └── schedule_base64url=aHR0cHM6Ly.../
+                ├── agency.parquet
+                ├── stops.parquet
+                └── stop_times.parquet
 ```
 
 The dbt models read all data from this directory, so you can download multiple feeds and dates.
+
+### Schedules
+
+Whenever the script downloads vehicle positions, it also downloads the agency's GTFS schedule: its stops and stop times. It picks the schedule version that was in effect on each date. The `base64url` folder is the vehicle positions feed, so the models can match the two.
+
+If you download several dates, each date gets its own copy. The script downloads each schedule version once and copies it for the other dates.
 
 ## List Available Agencies
 
