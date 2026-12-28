@@ -5,6 +5,9 @@ Download GTFS-RT parquet data for use with dbt models.
 This script downloads parquet files from the public data source to a local
 directory, allowing dbt models to query local files.
 
+With vehicle positions, it also downloads the parts of the agency's GTFS schedule
+(stops and stop times) that say where and when the vehicles should be.
+
 Usage:
     # List available agencies
     uv run python scripts/download_data.py --list
@@ -32,14 +35,21 @@ See docs/downloading_data.md for more examples.
 import argparse
 import base64
 import json
+import shutil
 from datetime import datetime, timedelta
+from functools import cache
 from pathlib import Path
 from urllib.request import urlopen, urlretrieve
 from urllib.error import HTTPError
 
+import duckdb
+
 
 BASE_URL = "http://parquet.gtfsrt.io"
 INVENTORY_URL = "http://storage.googleapis.com/parquet.gtfsrt.io/inventory.json"
+FEEDS_URL = f"{BASE_URL}/feeds.parquet"  # says which schedule goes with which feed
+SCHEDULES_URL = f"{BASE_URL}/schedules.json"  # lists every archived schedule version
+SCHEDULE_TABLES = ["agency", "stops", "stop_times"]
 LOCAL_DATA_DIR = Path("data")
 DEFAULT_AGENCY = "actransit"
 DEFAULT_DATE = "2026-01-24"
@@ -198,7 +208,100 @@ def download_feed_data(
 
         current += timedelta(days=1)
 
+    # Vehicle positions only mean something next to the stops they serve
+    if feed_type == "vehicle_positions":
+        download_schedules(feed_base64, start_date, end_date, output_dir)
+
     return downloaded, skipped
+
+
+@cache
+def fetch_schedule_versions(feed_base64: str) -> dict[str, list[dict]]:
+    """Find the schedules for a feed: {schedule base64url: [archived versions]}."""
+    row = duckdb.execute(
+        "SELECT schedule_urls FROM read_parquet(?) WHERE base64url = ? AND feed_type = 'vehicle_positions'",
+        [FEEDS_URL, feed_base64],
+    ).fetchone()
+    schedule_urls = json.loads(row[0]) if row and row[0] else []
+
+    with urlopen(SCHEDULES_URL, timeout=30) as response:
+        schedules = json.load(response)
+    return {s["base64url"]: s["versions"] for s in schedules if s["schedule_url"] in schedule_urls}
+
+
+def pick_schedule_version(versions: list[dict], date_str: str) -> dict | None:
+    """Pick the schedule version that was in effect on a date.
+
+    An agency publishes a new version before the old one ends, so several versions
+    can cover the same date. The newest one already published on that date wins.
+    """
+    day = date_str.replace("-", "")
+    covering = [
+        v for v in versions
+        if (v["feed_start_date"] or "00000000") <= day <= (v["feed_end_date"] or "99999999")
+    ]
+    published = [v for v in covering if v["date_retrieved"][:10] <= date_str]
+    if published:
+        return max(published, key=lambda v: v["date_retrieved"])
+    # The archive first saw this schedule after the date: take the earliest one it has
+    return min(covering, key=lambda v: v["date_retrieved"], default=None)
+
+
+def download_schedules(feed_base64: str, start_date: str, end_date: str, output_dir: Path) -> None:
+    """Download the GTFS schedule tables that go with a vehicle positions feed.
+
+    Saves one copy per date, next to that date's vehicle positions, so the dbt models
+    can match the two by date and feed.
+    """
+    print("\nschedule (for vehicle_positions):")
+    try:
+        schedules = fetch_schedule_versions(feed_base64)
+    except Exception as e:
+        print(f"  FAILED ({e})")
+        return
+    if not schedules:
+        print("  No schedule in the archive for this feed. The stop visits models need one.")
+        return
+
+    already_downloaded = {}  # source URL -> local file, so each version downloads only once
+    current = datetime.strptime(start_date, "%Y-%m-%d")
+    while current <= datetime.strptime(end_date, "%Y-%m-%d"):
+        date_str = current.strftime("%Y-%m-%d")
+        current += timedelta(days=1)
+
+        for schedule_base64, versions in schedules.items():
+            version = pick_schedule_version(versions, date_str)
+            if version is None:
+                print(f"  {date_str}: no schedule version covers this date")
+                continue
+
+            local_dir = (
+                output_dir / "schedules" / f"date={date_str}"
+                / f"base64url={feed_base64}" / f"schedule_base64url={schedule_base64}"
+            )
+            local_dir.mkdir(parents=True, exist_ok=True)
+
+            for table in SCHEDULE_TABLES:
+                url = (
+                    f"{BASE_URL}/schedules/base64url={schedule_base64}"
+                    f"/_feed_digest={version['_feed_digest']}/{table}.parquet"
+                )
+                local_file = local_dir / f"{table}.parquet"
+                if local_file.exists():
+                    print(f"  [skip] {date_str} {table} (already exists)")
+                elif url in already_downloaded:
+                    shutil.copy(already_downloaded[url], local_file)
+                    print(f"  [copy] {date_str} {table} (same version as an earlier date)")
+                else:
+                    print(f"  [download] {date_str} {table}...", end=" ", flush=True)
+                    try:
+                        urlretrieve(url, local_file)
+                        print(f"OK ({format_size(local_file.stat().st_size)})")
+                    except Exception as e:
+                        print(f"FAILED ({e})")
+                        local_file.unlink(missing_ok=True)
+                        continue
+                already_downloaded[url] = local_file
 
 
 def download_agency(

@@ -37,6 +37,18 @@ LIMIT 10;
 
 Then update `dbt_project.yml` with valid dates.
 
+## No Files Found for Schedules
+
+**Symptom:** `dbt run` fails with `No files found that match the pattern "data/schedules/..."`
+
+The stop visits models need the schedule, which older versions of the download script did not fetch. Run the download again. It skips the files you already have:
+
+```bash
+uv run python scripts/download_data.py --defaults
+```
+
+If you downloaded a different agency or date, use the same options as before.
+
 ## dbt Compilation Errors
 
 **Symptom:** `dbt run` fails with compilation errors
