@@ -4,6 +4,10 @@
 
     One row per vehicle position update in the feed.
 
+    union_by_name=true matches columns by name across files. The archive adds
+    columns over time, so files from different dates can have different columns.
+    A column that an older file lacks reads as NULL.
+
     Before running: uv run python scripts/download_data.py --defaults
 */
 
@@ -30,7 +34,8 @@ SELECT
     -- Vehicle descriptor
     vehicle_id,
     vehicle_label,
-    license_plate,
+    -- Older files use '' for a missing plate and newer files use NULL. Make both NULL.
+    NULLIF(license_plate, '') AS license_plate,
 
     -- Position
     latitude,
@@ -51,4 +56,4 @@ SELECT
     -- generated ID
     uuid() as _uuid
 
-FROM read_parquet('data/vehicle_positions/date=*/base64url=*/data.parquet', hive_partitioning=true)
+FROM read_parquet('data/vehicle_positions/date=*/base64url=*/data.parquet', hive_partitioning=true, union_by_name=true)

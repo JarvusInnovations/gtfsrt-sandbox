@@ -4,6 +4,10 @@
 
     Denormalized: one row per informed_entity within each alert.
 
+    union_by_name=true matches columns by name across files. The archive adds
+    columns over time, so files from different dates can have different columns.
+    A column that an older file lacks reads as NULL.
+
     Before running: uv run python scripts/download_data.py --defaults
 */
 
@@ -24,11 +28,11 @@ SELECT
     effect,
     severity_level,
 
-    -- Active period
+    -- Active period (only the first one, if the alert has several)
     to_timestamp(active_period_start) AS active_period_start,
     to_timestamp(active_period_end) AS active_period_end,
 
-    -- Text content
+    -- Text content (the first translation published, which may not be English)
     header_text,
     description_text,
     url,
@@ -45,4 +49,4 @@ SELECT
     -- generated ID
     uuid() as _uuid
 
-FROM read_parquet('data/service_alerts/date=*/base64url=*/data.parquet', hive_partitioning=true)
+FROM read_parquet('data/service_alerts/date=*/base64url=*/data.parquet', hive_partitioning=true, union_by_name=true)

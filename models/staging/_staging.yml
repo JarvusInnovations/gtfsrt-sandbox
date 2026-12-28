@@ -21,6 +21,8 @@ models:
         description: Unique identifier for this entity in the feed
       - name: vehicle_id
         description: Transit agency's vehicle identifier
+      - name: license_plate
+        description: Vehicle license plate. NULL when the feed does not give one.
       - name: trip_id
         description: Trip identifier from GTFS static
       - name: route_id
@@ -82,9 +84,19 @@ models:
       - name: entity_id
         description: Unique identifier for this entity in the feed
       - name: header_text
-        description: Alert header/title text
+        description: >
+          Alert header/title text, in the first translation the agency published.
+          The first translation is not always English.
       - name: description_text
-        description: Alert description text
+        description: >
+          Alert description text, in the first translation the agency published.
+          The first translation is not always English.
+      - name: active_period_start
+        description: >
+          Start of the alert's first active period as published. An alert can have
+          several periods (for example, every weeknight), and only the first is here.
+      - name: active_period_end
+        description: End of the alert's first active period as published
       - name: cause
         description: Alert cause code
       - name: effect

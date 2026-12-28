@@ -4,6 +4,10 @@
 
     Denormalized: one row per stop_time_update within each trip update.
 
+    union_by_name=true matches columns by name across files. The archive adds
+    columns over time, so files from different dates can have different columns.
+    A column that an older file lacks reads as NULL.
+
     Before running: uv run python scripts/download_data.py --defaults
 */
 
@@ -49,4 +53,4 @@ SELECT
     -- generated ID
     uuid() as _uuid
 
-FROM read_parquet('data/trip_updates/date=*/base64url=*/data.parquet', hive_partitioning=true)
+FROM read_parquet('data/trip_updates/date=*/base64url=*/data.parquet', hive_partitioning=true, union_by_name=true)
